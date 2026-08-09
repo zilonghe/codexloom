@@ -399,6 +399,23 @@ Remote enrollment 以 app-server `clientInfo.name` 为持久 scope。共享 Host
 6. 持久化 `agents.json` 和兼容 `sessions.json`。
 7. 发 Agent lifecycle 事件。
 
+### 接管已有 Codex Thread
+
+1. WebUI 通过 `GET /api/threads/adoptable` 调用只读 `thread/list`，展示本地持久 Thread 及
+   `idle` / `notLoaded` / `active` / `systemError` 状态；已绑定和 ephemeral Thread 保留在列表中，
+   但显示不可接管原因。
+2. CLI 或 WebUI 调用 `POST /api/agents/adopt`，显式提供新 Agent 名、原 `threadId` 和以后恢复时
+   使用的稳定 `cwd`。
+3. Hub 先检查名称与 Thread 绑定冲突，再用 `thread/read(includeTurns:false)` 重新验证存在性、
+   durable 状态、当前无 active Turn，以及 Provider 一致性。列表结果不作为写入依据。
+4. 验证完成后再次在锁内检查冲突，并以一次 registry commit 创建稳定 Agent ID 和原 Thread
+   binding；持久化失败时回滚内存投影。
+5. 接管路径不创建 runtime，也不调用 `thread/start`、`thread/resume`、`thread/name/set`、
+   `thread/archive` 或 `thread/fork`。下一次真实 Turn 才按普通 Agent 流程恢复同一 Thread。
+
+`restore` 与 `adopt` 是不同契约：前者恢复曾经归档的原 Agent 身份，调用方必须提供原稳定 ID；
+后者为一个现有、尚未绑定的 Thread 创建新的 Loom Agent 身份。
+
 ### Web/CLI 启动 Turn
 
 1. `POST /api/agents/{key}/turns`。
@@ -725,6 +742,8 @@ curl -fsS http://127.0.0.1:4870/api/health
 GET    /api/health
 GET    /api/agents
 POST   /api/agents
+GET    /api/threads/adoptable?search=TEXT&limit=N
+POST   /api/agents/adopt
 POST   /api/agents/restore
 GET    /api/agents/{key}
 PATCH  /api/agents/{key}/config

@@ -40,6 +40,21 @@ export interface Agent {
   lastSeq: number;
 }
 
+export interface AdoptableThread {
+  id: string;
+  name?: string;
+  cwd: string;
+  preview?: string;
+  modelProvider: string;
+  status: "notLoaded" | "idle" | "active" | "systemError" | string;
+  createdAt: number;
+  updatedAt: number;
+  adoptable: boolean;
+  unavailableWhy?: string;
+  boundAgentId?: string;
+  boundAgentName?: string;
+}
+
 export interface ModelProvider {
   id: string;
   name: string;

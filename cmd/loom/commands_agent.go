@@ -299,6 +299,36 @@ func cmdCreate(a args) {
 		green("created"), bold(str(s, "name")), str(s, "id"), str(s, "cwd"), str(s, "threadId"), providerID, str(s, "model"))
 }
 
+func cmdAdopt(a args) {
+	if len(a.positional) < 1 || strings.TrimSpace(a.flags["thread-id"]) == "" || strings.TrimSpace(a.flags["cwd"]) == "" {
+		usage("agent adopt <name> --thread-id <id> --cwd <path>")
+	}
+	cwd, err := filepath.Abs(a.flags["cwd"])
+	if err != nil {
+		fail(err)
+	}
+	resp, err := api("POST", "/api/agents/adopt", map[string]any{
+		"name":           a.positional[0],
+		"cwd":            cwd,
+		"threadId":       strings.TrimSpace(a.flags["thread-id"]),
+		"approvalPolicy": a.flags["approval"],
+		"sandbox":        a.flags["sandbox"],
+		"providerId":     a.flags["provider"],
+		"model":          a.flags["model"],
+		"effort":         a.flags["effort"],
+	})
+	if err != nil {
+		fail(err)
+	}
+	agent, _ := resp["agent"].(map[string]any)
+	providerID := str(agent, "providerId")
+	if providerID == "" {
+		providerID = "openai"
+	}
+	fmt.Printf("%s %s (%s)\n  cwd:      %s\n  thread:   %s\n  provider: %s\n  model:    %s\n",
+		green("adopted"), bold(str(agent, "name")), str(agent, "id"), str(agent, "cwd"), str(agent, "threadId"), providerID, str(agent, "model"))
+}
+
 func cmdList() {
 	resp, err := api("GET", "/api/agents", nil)
 	if err != nil {

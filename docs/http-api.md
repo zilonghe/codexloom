@@ -52,6 +52,8 @@ REST 与 SSE 入口。业务对象、字段和命令语义以对应领域文档�
 |---|---|---|
 | GET | `/api/agents` | List Agents |
 | POST | `/api/agents` | Create Agent |
+| GET | `/api/threads/adoptable` | List local persistent Threads with adoption availability; supports `search` and `limit` |
+| POST | `/api/agents/adopt` | Atomically register an existing idle Thread as a new Agent |
 | POST | `/api/agents/restore` | Restore an Agent from an external key |
 | GET | `/api/agents/{key}` | Get one Agent |
 | PATCH | `/api/agents/{key}/config` | Update Agent config |

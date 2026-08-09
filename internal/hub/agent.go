@@ -152,48 +152,12 @@ type ConfigParams struct {
 }
 
 func (h *Hub) CreateAgent(p CreateParams) (AgentView, error) {
-	if p.Name == "" || p.Cwd == "" {
-		return AgentView{}, errf(400, "name and cwd are required")
-	}
-	if !nameRe.MatchString(p.Name) {
-		return AgentView{}, errf(400, "name must match [a-zA-Z0-9_-]+")
-	}
-	if p.Sandbox == "" {
-		p.Sandbox = "danger-full-access"
-	}
-	if p.ApprovalPolicy == "" {
-		p.ApprovalPolicy = "never"
-	}
-	p.Model = strings.TrimSpace(p.Model)
-	p.ProviderID = normalizeProviderID(p.ProviderID)
-	if p.ProviderID != "" && !nameRe.MatchString(p.ProviderID) {
-		return AgentView{}, errf(400, "providerId must match [a-zA-Z0-9_-]+")
-	}
-	if p.ProviderID == deepSeekProviderID && p.Model == "" {
-		p.Model = deepSeekModel
-	}
-	if p.ProviderID != "" && p.Model == "" {
-		return AgentView{}, errf(400, "model is required for a custom Provider")
-	}
-	if p.ProviderID == deepSeekProviderID && p.Model != deepSeekModel {
-		return AgentView{}, errf(400, "DeepSeek Responses currently supports model %s", deepSeekModel)
-	}
-	if p.ProviderID != "" {
-		provider, err := h.GetModelProvider(p.ProviderID)
-		if err != nil {
-			return AgentView{}, err
-		}
-		if !provider.Configured || !provider.CredentialConfigured {
-			return AgentView{}, errf(409, "Provider %s is not ready; configure and verify it before creating an Agent", p.ProviderID)
-		}
-	}
-	p.Effort = normalizeEffort(strings.TrimSpace(p.Effort))
-	if err := validateModelEffort(p.ProviderID, p.Model, p.Effort); err != nil {
+	var err error
+	p, err = h.normalizeNewAgentParams(p)
+	if err != nil {
 		return AgentView{}, err
 	}
-	idBytes := make([]byte, 4)
-	_, _ = rand.Read(idBytes)
-	id := hex.EncodeToString(idBytes)
+	id := newAgentID()
 
 	h.mu.Lock()
 	if h.resolveLocked(p.Name) != nil {
@@ -246,6 +210,57 @@ func (h *Hub) CreateAgent(p CreateParams) (AgentView, error) {
 	view := h.viewLocked(meta)
 	h.mu.Unlock()
 	return view, nil
+}
+
+func (h *Hub) normalizeNewAgentParams(p CreateParams) (CreateParams, error) {
+	p.Name = strings.TrimSpace(p.Name)
+	p.Cwd = strings.TrimSpace(p.Cwd)
+	if p.Name == "" || p.Cwd == "" {
+		return CreateParams{}, errf(400, "name and cwd are required")
+	}
+	if !nameRe.MatchString(p.Name) {
+		return CreateParams{}, errf(400, "name must match [a-zA-Z0-9_-]+")
+	}
+	if p.Sandbox == "" {
+		p.Sandbox = "danger-full-access"
+	}
+	if p.ApprovalPolicy == "" {
+		p.ApprovalPolicy = "never"
+	}
+	p.Model = strings.TrimSpace(p.Model)
+	p.ProviderID = normalizeProviderID(p.ProviderID)
+	if p.ProviderID != "" && !nameRe.MatchString(p.ProviderID) {
+		return CreateParams{}, errf(400, "providerId must match [a-zA-Z0-9_-]+")
+	}
+	if p.ProviderID == deepSeekProviderID && p.Model == "" {
+		p.Model = deepSeekModel
+	}
+	if p.ProviderID != "" && p.Model == "" {
+		return CreateParams{}, errf(400, "model is required for a custom Provider")
+	}
+	if p.ProviderID == deepSeekProviderID && p.Model != deepSeekModel {
+		return CreateParams{}, errf(400, "DeepSeek Responses currently supports model %s", deepSeekModel)
+	}
+	if p.ProviderID != "" {
+		provider, err := h.GetModelProvider(p.ProviderID)
+		if err != nil {
+			return CreateParams{}, err
+		}
+		if !provider.Configured || !provider.CredentialConfigured {
+			return CreateParams{}, errf(409, "Provider %s is not ready; configure and verify it before creating an Agent", p.ProviderID)
+		}
+	}
+	p.Effort = normalizeEffort(strings.TrimSpace(p.Effort))
+	if err := validateModelEffort(p.ProviderID, p.Model, p.Effort); err != nil {
+		return CreateParams{}, err
+	}
+	return p, nil
+}
+
+func newAgentID() string {
+	idBytes := make([]byte, 4)
+	_, _ = rand.Read(idBytes)
+	return hex.EncodeToString(idBytes)
 }
 
 func (h *Hub) RestoreAgent(p RestoreAgentParams) (AgentView, error) {

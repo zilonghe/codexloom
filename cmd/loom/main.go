@@ -246,7 +246,7 @@ func main() {
 		argv = argv[1:]
 		if cmd == "agent" {
 			switch subcommand {
-			case "create", "list", "ls", "get", "rename":
+			case "create", "adopt", "list", "ls", "get", "rename":
 				cmd = subcommand
 			case "provider":
 				cmd = "agent-provider"
@@ -255,7 +255,7 @@ func main() {
 			case "kill":
 				cmd = "kill"
 			default:
-				usage("agent create|list|get|rename|provider|archive ...")
+				usage("agent create|adopt|list|get|rename|provider|archive ...")
 			}
 		} else if cmd == "thread" {
 			switch subcommand {
@@ -278,6 +278,8 @@ func main() {
 	switch cmd {
 	case "create":
 		cmdCreate(a)
+	case "adopt":
+		cmdAdopt(a)
 	case "list", "ls":
 		cmdList()
 	case "get":
@@ -370,12 +372,13 @@ func main() {
 func printHelp() {
 	help := fmt.Sprintf(`chub — CodexLoom CLI (service: %s)
 
-  chub agent create|list|get|rename|provider|archive ...
+  chub agent create|adopt|list|get|rename|provider|archive ...
   chub thread send|watch|history|interrupt|compact ...
   chub turn get <turn-id> [--json]
 
 Compatibility shortcuts:
   chub create <name> --cwd <path> [--approval never|on-request] [--sandbox MODE] [--provider PROVIDER] [--model MODEL] [--effort minimal|low|medium|high|xhigh|max|ultra]
+  loom agent adopt <name> --thread-id <id> --cwd <path> [--approval never|on-request] [--sandbox MODE] [--provider PROVIDER] [--model MODEL] [--effort minimal|low|medium|high|xhigh|max|ultra]
   chub list
   chub get <name|id>
   chub rename <name|id> <new-name>

@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { emptyFeed, reduceFeed, summarizeTask } from "./feed";
 
 describe("rollout history projection", () => {
+  it("records existing Thread adoption as lifecycle context", () => {
+    const state = reduceFeed(emptyFeed, {
+      seq: 1,
+      ts: "2026-08-09T12:00:00Z",
+      type: "loom/agent-adopted",
+      data: { cwd: "/workspace/promote", threadId: "thr-promote" },
+    });
+    expect(state.blocks[0]).toMatchObject({ kind: "sys", text: "existing Thread adopted · /workspace/promote" });
+  });
+
   it("summarizes a Human Input response without exposing its XML envelope", () => {
     const text = `<human_input_response version="1" request_id="hrq_test" expectation="required">
   <question><![CDATA[May I restart?]]></question>

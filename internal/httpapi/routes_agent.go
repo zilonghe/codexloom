@@ -44,6 +44,32 @@ func (s *Server) registerAgentRoutes(mux *http.ServeMux) {
 		}
 		writeJSON(w, 201, map[string]any{"agent": agent})
 	})
+	mux.HandleFunc("GET /api/threads/adoptable", func(w http.ResponseWriter, r *http.Request) {
+		limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+		if err != nil && r.URL.Query().Get("limit") != "" {
+			writeErr(w, &hub.HubError{Status: 400, Message: "limit must be an integer"})
+			return
+		}
+		threads, listErr := s.hub.ListAdoptableThreads(r.URL.Query().Get("search"), limit)
+		if listErr != nil {
+			writeErr(w, listErr)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"threads": threads})
+	})
+	mux.HandleFunc("POST /api/agents/adopt", func(w http.ResponseWriter, r *http.Request) {
+		var body hub.AdoptAgentParams
+		if err := readJSON(r, &body); err != nil {
+			writeErr(w, err)
+			return
+		}
+		agent, err := s.hub.AdoptAgent(body)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, 201, map[string]any{"agent": agent})
+	})
 	mux.HandleFunc("GET /api/agents/{key}", func(w http.ResponseWriter, r *http.Request) {
 		agent, err := s.hub.GetAgent(r.PathValue("key"))
 		if err != nil {

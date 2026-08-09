@@ -793,6 +793,14 @@ while IFS= read -r line; do
       printf '{"method":"item/started","params":{"threadId":"thr-shared","turnId":"turn-remote","item":{"id":"user-1","type":"userMessage","content":[{"type":"text","text":"hello from phone"}]}}}\n'
       printf '{"method":"item/agentMessage/delta","params":{"threadId":"thr-shared","turnId":"turn-remote","itemId":"answer-1","delta":"hello"}}\n'
       printf '{"method":"turn/completed","params":{"threadId":"thr-shared","turn":{"id":"turn-remote","status":"completed"}}}\n' ;;
+	*'"method":"thread/list"'*)
+	  printf '{"id":%s,"result":{"data":[{"id":"thr-adoptable","name":"Promote Phase 2","cwd":"/tmp/original-promote","preview":"Design and implement Promote Phase 2","modelProvider":"openai","ephemeral":false,"createdAt":1786200000,"updatedAt":1786260000,"status":{"type":"idle"}},{"id":"thr-active","name":"Active work","cwd":"/tmp/active","preview":"Still running","modelProvider":"openai","ephemeral":false,"createdAt":1786200001,"updatedAt":1786260001,"status":{"type":"active","activeFlags":[]}},{"id":"thr-bound","name":"Bound work","cwd":"/tmp/bound","preview":"Already managed","modelProvider":"openai","ephemeral":false,"createdAt":1786200002,"updatedAt":1786260002,"status":{"type":"notLoaded"}},{"id":"thr-ephemeral","name":"Temporary","cwd":"/tmp/ephemeral","preview":"Temporary work","modelProvider":"openai","ephemeral":true,"createdAt":1786200003,"updatedAt":1786260003,"status":{"type":"idle"}}],"nextCursor":null}}\n' "$id" ;;
+	*'"method":"thread/read"'*'"threadId":"thr-adoptable"'*)
+	  printf '{"id":%s,"result":{"thread":{"id":"thr-adoptable","name":"Promote Phase 2","cwd":"/tmp/original-promote","preview":"Design and implement Promote Phase 2","modelProvider":"openai","ephemeral":false,"createdAt":1786200000,"updatedAt":1786260000,"status":{"type":"idle"}}}}\n' "$id" ;;
+	*'"method":"thread/read"'*'"threadId":"thr-active"'*)
+	  printf '{"id":%s,"result":{"thread":{"id":"thr-active","name":"Active work","cwd":"/tmp/active","preview":"Still running","modelProvider":"openai","ephemeral":false,"createdAt":1786200001,"updatedAt":1786260001,"status":{"type":"active","activeFlags":[]}}}}\n' "$id" ;;
+	*'"method":"thread/read"'*'"threadId":"thr-missing"'*)
+	  printf '{"id":%s,"error":{"code":-32602,"message":"thread not found: thr-missing"}}\n' "$id" ;;
 	*'"method":"thread/read"'*)
 	  printf '{"id":%s,"result":{"thread":{"id":"thr-resumed","name":"mobile-research","cwd":"/tmp/remote-project"}}}\n' "$id" ;;
 	*'"method":"thread/resume"'*'"model":"fail-model"'*)

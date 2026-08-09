@@ -873,6 +873,8 @@ export function reduceFeed(state: FeedState, ev: LoomEvent): FeedState {
       return sys(state, ev.ts, "dim", "— live —");
     case "loom/agent-created":
       return sys(state, ev.ts, "dim", `agent created · ${d.cwd}`);
+    case "loom/agent-adopted":
+      return sys(state, ev.ts, "dim", `existing Thread adopted · ${d.cwd}`);
     case "loom/user-message":
       return push(state, userBlock(ev.ts, d.text || "", Array.isArray(d.attachments) ? d.attachments : []));
     case "loom/artifact-published": {

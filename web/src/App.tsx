@@ -1,7 +1,7 @@
 import { Activity, BookOpen, Cable, ChevronRight, CircleHelp, CirclePause, Inbox as InboxIcon, Info, Menu, Network, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Settings2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Agent, type BackupStatus, type HumanRequest, type InboxEntry, type ModelProvider, type ModelProviderResponse, type RemoteSnapshot, type TopicSummary } from "./types";
+import { api, type AdoptableThread, type Agent, type BackupStatus, type HumanRequest, type InboxEntry, type ModelProvider, type ModelProviderResponse, type RemoteSnapshot, type TopicSummary } from "./types";
 import { summarizeTask } from "./feed";
 import { BrandLockup, BrandMark } from "./components/BrandMark";
 import { Button } from "./components/ui/button";
@@ -16,6 +16,7 @@ import { TopicsPane } from "./TopicsPane";
 import { WorkspaceErrorBoundary, WorkspaceReady } from "./workspace-recovery";
 import { moveItem, reorderItem, type DropEdge } from "./tab-order";
 import { SidebarAgentDirectory } from "./SidebarAgentDirectory";
+import { ThreadAdoptionPicker } from "./ThreadAdoptionPicker";
 import type { OverviewSection } from "./OverviewPane";
 import type { SettingsSection } from "./SettingsPane";
 
@@ -576,6 +577,12 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false); // mobile drawer
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("codexloom-sidebar") === "compact");
   const [newAgentOpen, setNewAgentOpen] = useState(false);
+  const [newAgentMode, setNewAgentMode] = useState<"create" | "adopt">("create");
+  const [adoptionSearch, setAdoptionSearch] = useState("");
+  const [adoptionThreads, setAdoptionThreads] = useState<AdoptableThread[]>([]);
+  const [selectedThreadId, setSelectedThreadId] = useState("");
+  const [loadingAdoptionThreads, setLoadingAdoptionThreads] = useState(false);
+  const [adoptionError, setAdoptionError] = useState("");
   const [topicCreateRequest, setTopicCreateRequest] = useState<{ agentId?: string; nonce: number } | null>(null);
   const [configRequest, setConfigRequest] = useState<{ agentId: string; nonce: number } | null>(null);
   const [archivingAgentIds, setArchivingAgentIds] = useState<Set<string>>(() => new Set());
@@ -636,6 +643,32 @@ export default function App() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 4000);
   };
+
+  useEffect(() => {
+    if (!newAgentOpen || newAgentMode !== "adopt") return;
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      setLoadingAdoptionThreads(true);
+      setAdoptionError("");
+      try {
+        const query = new URLSearchParams({ limit: "100" });
+        if (adoptionSearch.trim()) query.set("search", adoptionSearch.trim());
+        const data = await api("GET", `/api/threads/adoptable?${query.toString()}`) as { threads: AdoptableThread[] };
+        if (current) setAdoptionThreads(data.threads || []);
+      } catch (err: any) {
+        if (current) {
+          setAdoptionThreads([]);
+          setAdoptionError(err.message || "Could not list Codex Threads");
+        }
+      } finally {
+        if (current) setLoadingAdoptionThreads(false);
+      }
+    }, 180);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [adoptionSearch, newAgentMode, newAgentOpen]);
 
   const refresh = async () => {
     try {
@@ -764,6 +797,12 @@ export default function App() {
 
   const create = async () => {
     if (creatingAgent) return;
+    const adopting = newAgentMode === "adopt";
+    const selectedThread = adoptionThreads.find((thread) => thread.id === selectedThreadId);
+    if (adopting && (!selectedThread || !selectedThread.adoptable)) {
+      showToast(selectedThread?.unavailableWhy || "select an available Codex Thread");
+      return;
+    }
     if (!newName.trim() || !newCwd.trim()) {
       showToast("name and cwd required");
       return;
@@ -778,8 +817,9 @@ export default function App() {
     }
     setCreatingAgent(true);
     try {
-      const data = await api("POST", "/api/agents", {
+      const data = await api("POST", adopting ? "/api/agents/adopt" : "/api/agents", {
         name: newName.trim(), cwd: newCwd.trim(),
+        ...(adopting ? { threadId: selectedThreadId } : {}),
         providerId: newProviderId === "openai" ? "" : newProviderId,
         model: newModel.trim(),
         effort: newEffort,
@@ -793,6 +833,10 @@ export default function App() {
       setNewProviderId("openai");
       setNewModel("");
       setNewEffort("");
+      setNewAgentMode("create");
+      setAdoptionSearch("");
+      setAdoptionThreads([]);
+      setSelectedThreadId("");
       setNewAgentOpen(false);
       await refresh();
       setOpenAgentIds((ids) => (ids.includes(data.agent.id) ? ids : [...ids, data.agent.id]));
@@ -1441,7 +1485,7 @@ export default function App() {
         />
 
         <div className="grid shrink-0 grid-cols-[1fr_auto_auto] gap-1 border-t border-sidebar-border/80 bg-sidebar/90 p-2">
-          <Button onClick={() => setNewAgentOpen(true)} title="Create agent">
+          <Button onClick={() => { setNewAgentMode("create"); setNewAgentOpen(true); }} title="Create or adopt agent">
             <Plus />
             <span>New agent</span>
           </Button>
@@ -1463,13 +1507,41 @@ export default function App() {
 
       {sidebarCollapsed ? <Button variant="outline" size="icon" onClick={() => setSidebarCollapsed(false)} title="Expand sidebar" aria-label="Expand sidebar" className="fixed bottom-3 left-3 z-20 hidden shadow-card md:inline-flex"><PanelLeftOpen /></Button> : null}
 
-      <Dialog open={newAgentOpen} onOpenChange={setNewAgentOpen}>
+      <Dialog open={newAgentOpen} onOpenChange={(open) => {
+        setNewAgentOpen(open);
+        if (!open) {
+          setAdoptionSearch("");
+          setSelectedThreadId("");
+          setAdoptionError("");
+        }
+      }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create agent</DialogTitle>
-            <DialogDescription>Create a long-lived domain agent backed by a Codex Thread.</DialogDescription>
+            <DialogTitle>{newAgentMode === "adopt" ? "Adopt existing Thread" : "Create agent"}</DialogTitle>
+            <DialogDescription>{newAgentMode === "adopt" ? "Register an existing idle Codex Thread without copying or changing it." : "Create a long-lived domain agent backed by a new Codex Thread."}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-1 rounded-sm border border-border bg-muted/35 p-1" role="tablist" aria-label="Agent creation mode">
+              <Button type="button" size="sm" variant={newAgentMode === "create" ? "secondary" : "ghost"} role="tab" aria-selected={newAgentMode === "create"} onClick={() => { setNewAgentMode("create"); setSelectedThreadId(""); }}>New Thread</Button>
+              <Button type="button" size="sm" variant={newAgentMode === "adopt" ? "secondary" : "ghost"} role="tab" aria-selected={newAgentMode === "adopt"} onClick={() => setNewAgentMode("adopt")}>Existing Thread</Button>
+            </div>
+            {newAgentMode === "adopt" ? <ThreadAdoptionPicker
+              search={adoptionSearch}
+              onSearchChange={setAdoptionSearch}
+              threads={adoptionThreads}
+              selectedThreadId={selectedThreadId}
+              loading={loadingAdoptionThreads}
+              error={adoptionError}
+              onSelect={(thread) => {
+                setSelectedThreadId(thread.id);
+                setNewCwd(thread.cwd);
+                const providerId = thread.modelProvider || "openai";
+                const provider = modelProviders.find((item) => item.id === providerId);
+                setNewProviderId(providerId);
+                setNewModel(providerId === "openai" ? "" : provider?.models?.[0] || "");
+                setNewEffort("");
+              }}
+            /> : null}
             <label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">
               Agent name
               <Input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="codex-research" spellCheck={false} />
@@ -1520,7 +1592,7 @@ export default function App() {
             </label>
           </div>
           <DialogFooter showCloseButton>
-            <Button onClick={create} disabled={creatingAgent || creatableProviders.length === 0}>{creatingAgent ? <span className="spinner size-3" /> : <Plus />}{creatingAgent ? "Creating" : "Create agent"}</Button>
+            <Button onClick={create} disabled={creatingAgent || creatableProviders.length === 0 || (newAgentMode === "adopt" && !selectedThreadId)}>{creatingAgent ? <span className="spinner size-3" /> : <Plus />}{creatingAgent ? (newAgentMode === "adopt" ? "Adopting" : "Creating") : (newAgentMode === "adopt" ? "Adopt Thread" : "Create agent")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

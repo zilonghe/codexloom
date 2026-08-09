@@ -59,6 +59,7 @@ CodexLoom 用到的核心子集：
 | `initialize` | 握手 | 见上 |
 | `thread/start` | 新建线程 | `{cwd, sandbox}` → `{thread:{id}}` |
 | `thread/resume` | 恢复线程(跨进程续上下文) | `{threadId, sandbox, cwd}`;线程 rollout 不存在时报错含 `no rollout` / `not found` → 回退 `thread/start` |
+| `thread/list` | 列出可接管候选 Thread | `{archived:false, searchTerm?, limit?, sortKey:"recency_at"}` → `{data:[{id,name,cwd,preview,modelProvider,status,...}],nextCursor}`；0.144.6 schema 实测 |
 | `thread/read` | 读元数据或历史(**运行中也安全**) | `{threadId, includeTurns:false}` 回填 adoption 元数据；`true` 返回 turns/items |
 | `thread/goal/get` | 读取 Thread 当前原生 Goal | `{threadId}` → `{goal: ThreadGoal|null}` |
 | `thread/goal/set` | 创建或更新 Goal | `{threadId, objective?, status?, tokenBudget?}` → `{goal}`；省略字段表示保持，`tokenBudget:null` 表示清除预算 |

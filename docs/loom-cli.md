@@ -100,6 +100,26 @@ Agent 是稳定治理实体，Codex Thread 是它的主要上下文绑定。新�
 ./bin/loom agent get cici-research
 ```
 
+已有的本地 Codex Thread 不需要复制或重新开始。等它没有 active Turn 后，可以把原
+`threadId` 接管为新的长期 Agent：
+
+```sh
+./bin/loom agent adopt promi-owner \
+  --thread-id 019f... \
+  --cwd /path/to/stable/workspace
+```
+
+`adopt` 会先通过 Codex app-server 只读验证 Thread，再原子写入 Agent registry。它不会
+`start`、`resume`、`fork`、`archive` 或改名原 Thread；重复绑定、active、ephemeral、找不到
+以及状态不兼容都会失败且不留下半条 Agent 记录。`--cwd` 是以后恢复该 Thread 时使用的稳定
+工作目录，可以与 Thread 最初记录的 cwd 不同。自定义 Provider Thread 还需要传匹配的
+`--provider` 和 `--model`；如需切换 Provider，先按原 Provider 接管，再使用专用 Provider
+switch 操作。
+
+WebUI 的 **New agent → Existing Thread** 提供同一流程，并显示本地 Thread 的 title、cwd、
+最近更新时间和当前状态。`restore` 仍只用于恢复曾经归档且必须保留原 Agent ID 的身份，不应
+用于接管任意外部 Thread。
+
 创建时指定模型、思考强度和权限：
 
 ```sh
