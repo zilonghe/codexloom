@@ -1515,12 +1515,12 @@ export default function App() {
           setAdoptionError("");
         }
       }}>
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{newAgentMode === "adopt" ? "Adopt existing Thread" : "Create agent"}</DialogTitle>
             <DialogDescription>{newAgentMode === "adopt" ? "Register an existing idle Codex Thread without copying or changing it." : "Create a long-lived domain agent backed by a new Codex Thread."}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <div className="grid grid-cols-2 gap-1 rounded-sm border border-border bg-muted/35 p-1" role="tablist" aria-label="Agent creation mode">
               <Button type="button" size="sm" variant={newAgentMode === "create" ? "secondary" : "ghost"} role="tab" aria-selected={newAgentMode === "create"} onClick={() => { setNewAgentMode("create"); setSelectedThreadId(""); }}>New Thread</Button>
               <Button type="button" size="sm" variant={newAgentMode === "adopt" ? "secondary" : "ghost"} role="tab" aria-selected={newAgentMode === "adopt"} onClick={() => setNewAgentMode("adopt")}>Existing Thread</Button>
@@ -1550,7 +1550,7 @@ export default function App() {
               Working directory
               <Input value={newCwd} onChange={(event) => setNewCwd(event.target.value)} placeholder="/absolute/path/to/workspace" spellCheck={false} className="font-mono text-[12px]" />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5 text-[11px] font-medium text-muted-foreground">
                 Provider
                 <select

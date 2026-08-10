@@ -55,4 +55,19 @@ describe("ThreadAdoptionPicker", () => {
     rerender(<ThreadAdoptionPicker search="Promote" onSearchChange={onSearchChange} threads={[]} selectedThreadId="" loading={false} error="CodexHost unavailable" onSelect={() => {}} />);
     expect(screen.getByText("CodexHost unavailable")).toBeInTheDocument();
   });
+
+  it("keeps long Thread metadata inside the picker width", () => {
+    const longThread = {
+      ...threads[0],
+      id: `thr-${"x".repeat(500)}`,
+      name: "A very long Thread title ".repeat(200),
+      cwd: `/workspace/${"deep-directory/".repeat(200)}`,
+    };
+    const { container } = render(<ThreadAdoptionPicker search="" onSearchChange={() => {}} threads={[longThread]} selectedThreadId={longThread.id} loading={false} error="" onSelect={() => {}} />);
+
+    expect(container.firstElementChild).toHaveClass("min-w-0");
+    expect(screen.getByLabelText("Local Codex Threads")).toHaveClass("min-w-0", "overflow-x-hidden");
+    expect(screen.getByRole("button", { name: /A very long Thread title/ })).toHaveClass("min-w-0", "overflow-hidden");
+    expect(screen.getByTitle(longThread.id)).toHaveClass("max-w-full", "truncate");
+  });
 });
